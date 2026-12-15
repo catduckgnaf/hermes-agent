@@ -1016,6 +1016,7 @@ export const PluginsTab = memo(function PluginsTab({
         category: pkg.kind === 'desktop' ? 'desktop' : 'general',
         tier: pkg.agent?.catalog_tier ?? pkg.agent?.source ?? pkg.desktop?.kind ?? '',
         repo: pkg.desktop?.packageOrigin?.repo ?? '',
+        image: pkg.agent?.image ?? '',
         sha: pkg.agent?.installed_sha ?? pkg.desktop?.packageOrigin?.sha ?? '',
         version: pkg.agent?.version ?? ''
       }))

@@ -1636,6 +1636,17 @@ def _(rid, params: dict) -> dict:
 
 
 # ─── Plugins ─────────────────────────────────────────────────────────────────
+def _plugin_image(dir_path) -> str | None:
+    """Cover art URL from the plugin's manifest; None when absent, invalid or unreadable."""
+    if dir_path is None:
+        return None
+    try:
+        data = _tools_mod("hermes_cli.plugins_cmd")._read_manifest(dir_path)
+    except Exception:
+        return None
+    return _tools_mod("hermes_cli.plugins_manifest").manifest_image_url(data)
+
+
 def _plugin_rows() -> list[dict]:
     pc = _tools_mod("hermes_cli.plugins_cmd")
     cat = _tools_mod("hermes_cli.plugins_cmd_catalog")
@@ -1672,6 +1683,8 @@ def _plugin_rows() -> list[dict]:
             "servers": _plugin_server_rows(_dir_path, key, portable=portable, catalog_titles=titles),
             # Tools this package's own code registered: Desktop's tool-media renderer ownership check.
             "tools": owned_tools.get(key, []),
+            # Manifest ``image``: the installed card's cover art (GitHub https only, else omitted).
+            **({"image": image} if (image := _plugin_image(_dir_path)) else {}),
             **cat.catalog_row_fields(_dir, pins, versions),
             **({"update_available": True, "update_target": target}
                if _dir_path and (target := git_updates.get(_dir_path.name)) else {}),

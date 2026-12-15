@@ -53,6 +53,8 @@ export interface AgentPluginRow {
   /** Curated-catalog provenance (from the install sidecar), when present. */
   catalog_name?: string
   catalog_tier?: string
+  /** Manifest `image`: 2:1 cover art (https on a GitHub host; the card re-checks). */
+  image?: string
   installed_sha?: string
   /** Current catalog pin for this entry (backend-computed). */
   catalog_sha?: string

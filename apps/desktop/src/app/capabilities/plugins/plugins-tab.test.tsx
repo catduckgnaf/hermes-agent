@@ -809,6 +809,30 @@ describe('PluginsTab catalog UX', () => {
     expect(fetchCatalog).toHaveBeenCalledTimes(2)
   })
 
+  it('shows an installed plugin\'s manifest image as its cover, GitHub hosts only', () => {
+    const cover = 'https://raw.githubusercontent.com/o/r/main/assets/catalog-banner.png'
+
+    $agentPlugins.set([
+      { description: '', image: cover, key: 'with-art', name: 'with-art', source: 'git', status: 'enabled', version: '1.0.0' },
+      {
+        description: '',
+        image: 'https://cdn.example.com/banner.png',
+        key: 'off-host',
+        name: 'off-host',
+        source: 'git',
+        status: 'enabled',
+        version: '1.0.0'
+      }
+    ])
+
+    renderPlugins({ profile: null })
+
+    const sources = [...document.querySelectorAll('img')].map(img => img.getAttribute('src'))
+
+    expect(sources).toContain(cover)
+    expect(sources).not.toContain('https://cdn.example.com/banner.png')
+  })
+
   it('shows an Update chip when the catalog pin moved past the installed SHA', () => {
     $agentPlugins.set([
       {

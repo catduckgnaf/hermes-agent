@@ -37,6 +37,7 @@ _KNOWN_MANIFEST_FIELDS: set[str] = {
     "manifest_version", "api_version", "requires_plugins", "python_dependencies", "config_schema",
     "license", "homepage", "tags", "capabilities", "emits", "listens", "hermes", "depends",
     "requires_hermes", "python_runtime", "provides_locales", "requires_auth", "oauth", "config_keys",
+    "image",
 }
 
 # Highest manifest schema version this Hermes understands.
@@ -113,6 +114,25 @@ def _config_key_path(item: object) -> Optional[str]:
     A bare section (``agent``) would silence typo notices for the whole section."""
     parts = item.strip().split(".") if isinstance(item, str) else []
     return ".".join(parts) if len(parts) >= 2 and all(parts) else None
+
+
+# Same rule as scripts/validate_plugin_catalog.py and the desktop's ``catalogImageUrl``: cover art
+# only from GitHub over https, so listing installed plugins never makes the app fetch from another host.
+_IMAGE_HOSTS = ("raw.githubusercontent.com", "github.com")
+_IMAGE_HOST_SUFFIX = ".githubusercontent.com"
+
+
+def manifest_image_url(data: Any) -> Optional[str]:
+    """The manifest's ``image`` (2:1 cover art) when it is an https URL on a GitHub host, else None."""
+    from urllib.parse import urlsplit
+
+    raw = data.get("image") if isinstance(data, Mapping) else None
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    parts = urlsplit(raw.strip())
+    host = (parts.hostname or "").lower()
+    ok = parts.scheme == "https" and bool(host) and (host in _IMAGE_HOSTS or host.endswith(_IMAGE_HOST_SUFFIX))
+    return raw.strip() if ok else None
 
 
 def manifest_config_keys(data: Mapping, key: str) -> list[str]:
