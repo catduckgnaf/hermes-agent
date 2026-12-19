@@ -24,8 +24,8 @@ from hermes_cli.plugins_provenance import (
     recorded_source_parts,
 )
 from hermes_cli.plugins_updates import check_provenanced, run_checks
-from tests.hermes_cli.test_plugins_cmd_catalog import _GIT_ENV, _commit, world  # noqa: F401  (fixture)
-from tests.pm._fixtures import client  # noqa: F401  (fixture used by ``world``)
+from tests.hermes_cli.test_plugins_cmd_catalog import _GIT_ENV, _commit, world
+from tests.pm._fixtures import client
 
 
 def _no(*_a, **_k):
@@ -153,7 +153,7 @@ def _check(plugins_dir: Path, name: str):
 
 
 @needs_git
-def test_subdir_install_is_checked_and_updated_through_the_standard_verbs(world, tmp_path):  # noqa: F811
+def test_subdir_install_is_checked_and_updated_through_the_standard_verbs(world, tmp_path):
     mono, sha1 = _monorepo(tmp_path)
     target = pc._install_plugin_core(f"{mono.as_uri()}#plugins/sub-plugin", force=False)[0]
     assert not (target / ".git").exists()
@@ -181,7 +181,7 @@ def test_subdir_install_is_checked_and_updated_through_the_standard_verbs(world,
 
 
 @needs_git
-def test_subdir_update_refuses_an_update_url_that_was_never_saved(world, tmp_path):  # noqa: F811
+def test_subdir_update_refuses_an_update_url_that_was_never_saved(world, tmp_path):
     mono, _sha1 = _monorepo(tmp_path)
     target = pc._install_plugin_core(f"{mono.as_uri()}#plugins/sub-plugin", force=False)[0]
     (mono / "plugins" / "sub-plugin" / "__init__.py").write_text("def register(ctx):\n    pass  # v2\n")
@@ -200,7 +200,7 @@ def test_subdir_update_refuses_an_update_url_that_was_never_saved(world, tmp_pat
 
 
 @needs_git
-def test_subdir_update_installs_the_commit_its_saved_feed_selects(world, tmp_path, monkeypatch):  # noqa: F811
+def test_subdir_update_installs_the_commit_its_saved_feed_selects(world, tmp_path, monkeypatch):
     feed_url = "https://feed.example/sub-plugin.yml"
     mono, _sha1 = _monorepo(tmp_path, f"update_url: {feed_url}\n")
     target = pc._install_plugin_core(f"{mono.as_uri()}#plugins/sub-plugin", force=False)[0]
