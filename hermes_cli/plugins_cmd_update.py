@@ -43,11 +43,16 @@ def _pull_plugin_update(target: Path, pinned_msg, not_git_msg, before_pull=None,
         source = install_record.get("source")
         if not isinstance(source, str) or not source:
             raise _pc().PluginOperationError(not_git_msg())
+        # The same saved-tag gate as the git-pull path: a swapped update_url refuses, and a saved feed
+        # picks the commit to re-clone. Update-all and the gateway's auto-apply reach this path too.
+        from hermes_cli.plugins_transaction import approved_feed_revision
+        feed_revision = approved_feed_revision(target, install_record, source)
         if before_pull is not None:
             before_pull()
         return _reclone_plugin_update(target, source, install_record.get("revision"), interactive=interactive,
                                       force=force, scan_decision_cb=scan_decision_cb, surface_gate=surface_gate,
-                                      allow_removed=install_record.get("allow_removed") is True)
+                                      allow_removed=install_record.get("allow_removed") is True,
+                                      ref=feed_revision)
     if before_pull is not None:
         before_pull()
     from hermes_cli.plugins_transaction import update_plugin
@@ -58,7 +63,7 @@ def _pull_plugin_update(target: Path, pinned_msg, not_git_msg, before_pull=None,
 
 def _reclone_plugin_update(target: Path, source: str, previous_revision: object, *, interactive: bool = False,
                            force: bool = False, scan_decision_cb=None, surface_gate=None,
-                           allow_removed: bool = False) -> str:
+                           allow_removed: bool = False, ref: str | None = None) -> str:
     """Update a subdirectory install by re-cloning its source and atomically replacing the tree.
 
     These installs carry no local ``.git``, so the staged replacement also carries user-owned
@@ -67,6 +72,8 @@ def _reclone_plugin_update(target: Path, source: str, previous_revision: object,
     decision (*force* / *scan_decision_cb*), the same as the git-pull path. *allow_removed* is the
     install record's saved ``--allow-removed`` exemption; the core re-records it on publication.
     A re-clone that would turn the installed plugin on asks as a pull does (*interactive*).
+    *ref* is the exact commit a saved ``update_url`` feed selected (see
+    :func:`~hermes_cli.plugins_transaction.approved_feed_revision`); the install stays unpinned.
     """
     from hermes_cli.plugins_cmd_catalog import _carry_user_files
     from hermes_cli.plugins_transaction import consent_turning_on
@@ -90,6 +97,7 @@ def _reclone_plugin_update(target: Path, source: str, previous_revision: object,
         scan_decision_cb=scan_decision_cb,
         allow_removed=allow_removed,
         before_swap=_before_swap,
+        **({"ref": ref, "pin_ref": False} if ref else {}),
     )
     revision = str(_pc()._read_install_metadata().get(new_target.name, {}).get("revision") or "")
     previous = previous_revision if isinstance(previous_revision, str) else ""

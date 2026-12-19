@@ -29,6 +29,7 @@ from hermes_cli.plugins_provenance import (
     Provenance,
     ProvenanceClass,
     plugins_provenance,
+    recorded_source_parts,
 )
 
 _FETCH_TIMEOUT = 10.0
@@ -248,7 +249,9 @@ def check_provenanced(
         return result
 
     # ── 3. no update_url anywhere + git row → ls-remote ────────────
-    source = row.get("source") or ""
+    # A subdirectory install records ``<url>#<subdir>``; git has no
+    # fragment, so the probe asks the repository itself.
+    source, _subdir = recorded_source_parts(row.get("source"))
     if not source:
         result.reason = "no recorded source"
         return result

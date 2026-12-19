@@ -486,6 +486,7 @@ def _install_plugin_core(
     app_title: Optional[str] = None,
     inspected_sha: Optional[str] = None,
     capability_consent: Optional[dict] = None,
+    pin_ref: bool = True,
 ) -> tuple[Path, dict, str]:
     """Clone a Git plugin and atomically record its source and exact revision.
 
@@ -508,7 +509,8 @@ def _install_plugin_core(
     and may raise :class:`PluginOperationError` to abort (re-pin consent). *accept_caution* decides a
     caution scan verdict on its own when *force* only means "replace the existing tree" (an update's
     re-clone); None lets *force* decide both, as ``install --force`` does. *inspected_sha*: see
-    :func:`_clone_at_reviewed_commit`."""
+    :func:`_clone_at_reviewed_commit`. *pin_ref* False installs *ref* without pinning the record to it:
+    a subdirectory update whose saved ``update_url`` feed selected the commit stays a followed install."""
     requested_revision = _pc()._normalize_exact_revision(ref) if ref is not None else None
     try:
         git_url, subdir = _pc()._resolve_git_url(identifier)
@@ -613,7 +615,7 @@ def _install_plugin_core(
                 "--ref <40-character commit SHA> to change its source or revision.", failure_class="already_installed")
 
         record: dict[str, object] = {
-            "pinned": requested_revision is not None,
+            "pinned": requested_revision is not None and pin_ref,
             "revision": installed_revision,
             "source": source,
         }

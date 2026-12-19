@@ -10,6 +10,12 @@ from a manual copy (settled 2026-09-03, plugin-auto-update plan):
   git only  = self-cloned      — adoptable; origin URL carried ready
   row only  = provenance drift — flagged with a reinstall remedy
 
+One exception to "row only": a row whose recorded source names a
+subdirectory (``<url>#<subdir>``, the spelling ``_canonical_source``
+writes). Such an install publishes only ``<clone>/<subdir>``, so its
+tree never carries a ``.git``; that is its steady state, and it is a
+git install updated by re-cloning the recorded source.
+
 Pure functions over (plugins_dir, sidecar rows) — no globals, no
 network, fully testable. The sidecar remains the single authority for
 what *hermes* installed; this module only reads it.
@@ -53,6 +59,33 @@ def read_sidecar_rows(plugins_dir: Path) -> dict:
     except (OSError, ValueError):  # ValueError: bad JSON and bytes that are not UTF-8
         return {}
     return data if isinstance(data, dict) else {}
+
+
+def recorded_source_parts(source: object) -> tuple[str, Optional[str]]:
+    """``(repository URL, subdirectory)`` of a sidecar ``source``.
+
+    The inverse of ``_canonical_source``: ``<url>#<subdir>``, plus the
+    ``<url>.git/<subdir>`` spelling older rows may carry. Anything else
+    (a whole-repo URL) is its own repository URL with no subdirectory;
+    nothing is ever re-derived into a different repository.
+    """
+    text = source.strip() if isinstance(source, str) else ""
+    if "#" in text:
+        repo, _, frag = text.partition("#")
+        return repo, (frag.strip("/") or None)
+    if "://" in text:
+        repo, marker, rest = text.partition(".git/")
+        if marker and rest.strip("/"):
+            return repo + ".git", rest.strip("/")
+    return text, None
+
+
+def _is_subdir_row(row: Optional[dict]) -> bool:
+    """True when *row* records a subdirectory install (its tree has no .git by design)."""
+    if not row:
+        return False
+    repo, subdir = recorded_source_parts(row.get("source"))
+    return bool(repo) and subdir is not None
 
 
 def _git_origin_url(plugin_dir: Path) -> Optional[str]:
@@ -121,7 +154,7 @@ def plugins_provenance(plugins_dir: Path) -> list[Provenance]:
         row = rows.get(plugin_dir.name)
         row = row if isinstance(row, dict) else None
 
-        if row and has_git:
+        if row and (has_git or _is_subdir_row(row)):
             klass = ProvenanceClass.GIT
         elif row and not has_git:
             klass = ProvenanceClass.DRIFT

@@ -129,6 +129,36 @@ def _refresh_declared_dependencies(target: Path, staged: Path, manifest: dict, *
             f"Update declined: {reason}. The installed plugin and active environment are unchanged.")
 
 
+def approved_feed_revision(target: Path, record: dict, source: str) -> str | None:
+    """The saved-tag gate every custom Git update passes before fetching new code.
+
+    Refuses (``PluginOperationError``) when the manifest's ``update_url`` no longer matches the tag
+    saved at install (only ``hermes plugins trust-update-url`` moves it). With a saved tag the feed
+    decides the target: returns the exact commit it selects, or None when it names the recorded
+    source (follow the branch head); anything else, or a ``min_hermes`` this Hermes fails, refuses.
+    Without a saved tag returns None. Shared by the ``git pull`` update and the re-clone update of a
+    subdirectory install, so neither can skip it."""
+    from hermes_cli import plugins_cmd as pc
+    from hermes_cli.plugins_provenance import Provenance, ProvenanceClass
+    from hermes_cli.plugins_updates import check_local_provenance, default_fetch, parse_feed_yml
+
+    checked = check_local_provenance(Provenance(target.name, ProvenanceClass.GIT, target, record))
+    if checked.needs_fixing:
+        raise pc.PluginOperationError(checked.needs_fixing)
+    if not record.get("update_url"):
+        return None
+    feed = parse_feed_yml(default_fetch(record["update_url"]))
+    proposed = (feed.get("artifacts") or {}).get("git", "")
+    feed_revision = None
+    if pc._EXACT_COMMIT_RE.fullmatch(proposed):
+        feed_revision = proposed.lower()
+    elif proposed not in (source, source.split("#", 1)[0]):
+        raise pc.PluginOperationError("Update feed must select a commit or the recorded Git source.")
+    if feed.get("min_hermes"):
+        pc._check_manifest_version({"requires_hermes": feed["min_hermes"]}, target.name)
+    return feed_revision
+
+
 def update_plugin(
     target: Path,
     *,
@@ -167,23 +197,7 @@ def update_plugin(
     source = catalog_entry.install_identifier if catalog_entry else str(record.get("source") or "")
     if not source or (catalog_entry is None and not (target / ".git").is_dir()):
         raise pc.PluginOperationError(f"Plugin '{target.name}' has no owned Git checkout; reinstall from its source.")
-    feed_revision = None
-    if catalog_entry is None:
-        from hermes_cli.plugins_provenance import Provenance, ProvenanceClass
-        from hermes_cli.plugins_updates import check_local_provenance, default_fetch, parse_feed_yml
-
-        checked = check_local_provenance(Provenance(target.name, ProvenanceClass.GIT, target, record))
-        if checked.needs_fixing:
-            raise pc.PluginOperationError(checked.needs_fixing)
-        if record.get("update_url"):
-            feed = parse_feed_yml(default_fetch(record["update_url"]))
-            proposed = (feed.get("artifacts") or {}).get("git", "")
-            if pc._EXACT_COMMIT_RE.fullmatch(proposed):
-                feed_revision = proposed.lower()
-            elif proposed not in (source, source.split("#", 1)[0]):
-                raise pc.PluginOperationError("Update feed must select a commit or the recorded Git source.")
-            if feed.get("min_hermes"):
-                pc._check_manifest_version({"requires_hermes": feed["min_hermes"]}, target.name)
+    feed_revision = approved_feed_revision(target, record, source) if catalog_entry is None else None
     refuse_if_installed_removed(target.name, target)
     before = tree_digest(target)
     with tempfile.TemporaryDirectory(prefix=".update-", dir=target.parent) as directory:
